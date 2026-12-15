@@ -13,3 +13,4 @@ profile/
 __pycache__/
 .venv/
 courses.txt
+.serena/

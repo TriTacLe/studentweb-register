@@ -1,0 +1,15 @@
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+DESIGN.md
+.claude/
+.opencode/
+.codex/
+.gemini/
+.agents/
+.mcp.json
+.playwright-mcp/
+profile/
+__pycache__/
+.venv/
+courses.txt

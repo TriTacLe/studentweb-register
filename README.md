@@ -35,4 +35,4 @@ python register.py --file courses.txt --yes
 
 `--semester` picks the semester option in the dialog (default `Vår 2027`). When a semester is offered on several campuses, `--campus` chooses one (default `Gløshaugen`). If a course asks for an activity ("Aktivitet:"), the first real option is picked.
 
-Each course prints one line: code, name and status, one of `already registered`, `can register`, `registered`, `not offered` or `error` with a message. When a step does not look as expected, the script stops for that course, prints the visible page text and cancels the dialog. The labels it looks for are constants at the top of `register.py`, so they are easy to update if Studentweb changes.
+Each course prints one line: code, name and status, one of `already registered`, `can register`, `registered`, `not offered`, `not available` (Velg is disabled, for example after the deadline) or `error` with a message. When a step does not look as expected, the script stops for that course, prints the visible page text and cancels the dialog. The labels it looks for are constants at the top of `register.py`, so they are easy to update if Studentweb changes.

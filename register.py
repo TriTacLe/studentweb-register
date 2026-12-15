@@ -4,6 +4,7 @@ import sys
 import time
 from pathlib import Path
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 from playwright.sync_api import sync_playwright
 
@@ -17,7 +18,8 @@ LINK_ACTIVE_COURSES = "Aktive emner"
 LABEL_COURSE_CODE = "Emnekode:"
 BUTTON_SEARCH = "Søk"
 BUTTON_SELECT = "Velg"
-TAB_REGISTERED = re.compile(r"(?<!Ikke )Undervisningsmeldt")
+TAB_REGISTERED = "undervisningsmeldt"
+TAB_NOT_REGISTERED = "ikke undervisningsmeldt"
 LABEL_SEMESTER = "Semester:"
 LABEL_ACTIVITY = "Aktivitet:"
 OPTION_PLACEHOLDER = "Velg fra lista"
@@ -47,8 +49,11 @@ def wait_for_login(page):
     while time.time() < deadline:
         if page.url.split("?")[0].endswith(FRONT_PAGE_SUFFIX):
             return
-        if page.get_by_role("link", name=LINK_ACTIVE_COURSES).count():
-            return
+        try:
+            if page.get_by_role("link", name=LINK_ACTIVE_COURSES).count():
+                return
+        except PlaywrightError:
+            pass  # page navigated mid-check during the Feide redirects
         page.wait_for_timeout(1000)
     sys.exit("Timed out waiting for login.")
 
@@ -65,9 +70,11 @@ def visible_text(page, limit=2000):
 
 
 def already_registered(page, code):
+    own_code = re.compile(rf"\b{re.escape(code)}\b")
     for tab in page.get_by_role("tab").all():
-        text = tab.inner_text()
-        if code in text and TAB_REGISTERED.search(text):
+        text = " ".join(tab.inner_text().split())
+        lower = text.lower()
+        if own_code.search(text) and TAB_REGISTERED in lower and TAB_NOT_REGISTERED not in lower:
             return True
     return False
 
@@ -135,15 +142,15 @@ def register(page):
     # Step 3, utdanningsplan: finish.
     finish = page.get_by_role("button", name=BUTTON_FINISH, exact=True)
     finish.wait_for()
-    if page.get_by_label(LABEL_EXAM_FORM).count():
+    if any(e.is_visible() for e in page.get_by_label(LABEL_EXAM_FORM).all()):
         raise Stop("still on the Vurdering step, refusing to finish")
     finish.click()
 
-    receipt = page.get_by_text(TEXT_RECEIPT)
+    # Without a receipt the grid check in process() decides, since Fullfør may have gone through.
     try:
-        receipt.wait_for(timeout=15000)
+        page.get_by_text(TEXT_RECEIPT).wait_for(timeout=15000)
     except PlaywrightTimeout:
-        raise Stop("no receipt text after Fullfør")
+        return
     page.get_by_role("link", name=LINK_CLOSE, exact=True).click()
     settle(page)
 
@@ -170,7 +177,7 @@ def process(page, code, args):
     if select.count() == 0:
         return code, name, f"not offered: {' '.join(row.inner_text().split())[:200]}"
     if select.is_disabled():
-        return code, name, "already registered"
+        return code, name, "not available: Velg is disabled"
 
     # The grid status cell can be empty for a registrable course, so the
     # Semester options in the dialog decide. Opening it registers nothing.
@@ -207,7 +214,7 @@ def read_codes(args):
             line = line.split("#")[0].strip()
             if line:
                 codes.append(line)
-    return [c.upper() for c in dict.fromkeys(codes)]
+    return list(dict.fromkeys(c.upper() for c in codes))
 
 
 def main():
